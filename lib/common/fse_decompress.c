@@ -17,6 +17,7 @@
 *  Includes
 ****************************************************************/
 #include "debug.h"      /* assert */
+#include "safecpp_zstd.h"
 #include "bitstream.h"
 #include "compiler.h"
 #define FSE_STATIC_LINKING_ONLY
@@ -57,6 +58,18 @@
 
 static size_t FSE_buildDTable_internal(FSE_DTable* dt, const short* normalizedCounter, unsigned maxSymbolValue, unsigned tableLog, void* workSpace, size_t wkspSize)
 {
+#if defined(__cplusplus) && defined(ZSTD_USE_SAFECPP)
+    if (dt == NULL || normalizedCounter == NULL || workSpace == NULL) {
+        return ERROR(GENERIC);
+    }
+    if (maxSymbolValue > FSE_MAX_SYMBOL_VALUE) return ERROR(maxSymbolValue_tooLarge);
+    {
+        zstd_safe::FseTableLog bounded_log;
+        if (!bounded_log.try_set(tableLog) || bounded_log.value() > FSE_MAX_TABLELOG) {
+            return ERROR(tableLog_tooLarge);
+        }
+    }
+#endif
     void* const tdPtr = dt+1;   /* because *dt is unsigned, 32-bits aligned on 32-bits */
     FSE_DECODE_TYPE* const tableDecode = (FSE_DECODE_TYPE*) (tdPtr);
     U16* symbolNext = (U16*)workSpace;

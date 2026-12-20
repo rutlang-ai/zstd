@@ -56,6 +56,7 @@
 *  Dependencies
 *********************************************************/
 #include "../common/zstd_deps.h"   /* ZSTD_memcpy, ZSTD_memmove, ZSTD_memset */
+#include "../common/safecpp_zstd.h"
 #include "../common/allocations.h"  /* ZSTD_customMalloc, ZSTD_customCalloc, ZSTD_customFree */
 #include "../common/error_private.h"
 #include "../common/zstd_internal.h"  /* blockProperties_t */
@@ -1196,6 +1197,11 @@ static ZSTD_DDict const* ZSTD_getDDict(ZSTD_DCtx* dctx)
 
 size_t ZSTD_decompressDCtx(ZSTD_DCtx* dctx, void* dst, size_t dstCapacity, const void* src, size_t srcSize)
 {
+#if defined(__cplusplus) && defined(ZSTD_USE_SAFECPP)
+    RETURN_ERROR_IF(dctx == NULL, parameter_outOfBound, "NULL dctx");
+    RETURN_ERROR_IF(srcSize > 0 && src == NULL, srcSize_wrong, "NULL src buffer");
+    RETURN_ERROR_IF(dstCapacity > 0 && dst == NULL, dstSize_tooSmall, "NULL dst buffer");
+#endif
     return ZSTD_decompress_usingDDict(dctx, dst, dstCapacity, src, srcSize, ZSTD_getDDict(dctx));
 }
 
@@ -2085,6 +2091,14 @@ static size_t ZSTD_decompressContinueStream(
 
 size_t ZSTD_decompressStream(ZSTD_DStream* zds, ZSTD_outBuffer* output, ZSTD_inBuffer* input)
 {
+#if defined(__cplusplus) && defined(ZSTD_USE_SAFECPP)
+    RETURN_ERROR_IF(zds == NULL || output == NULL || input == NULL,
+                    parameter_outOfBound, "NULL pointer");
+    RETURN_ERROR_IF(input->size > 0 && input->src == NULL,
+                    srcSize_wrong, "NULL input buffer");
+    RETURN_ERROR_IF(output->size > 0 && output->dst == NULL,
+                    dstSize_tooSmall, "NULL output buffer");
+#endif
     const char* const src = (const char*)input->src;
     const char* const istart = input->pos != 0 ? src + input->pos : src;
     const char* const iend = input->size != 0 ? src + input->size : src;

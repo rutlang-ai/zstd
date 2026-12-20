@@ -110,6 +110,21 @@ if(NOT CMAKE_ASM_COMPILER STREQUAL CMAKE_C_COMPILER)
     set_source_files_properties(${Sources} PROPERTIES LANGUAGE C)
 endif()
 
+if (ZSTD_SAFECPP)
+    set(ZSTD_CORE_SAFECPP_SOURCES)
+    foreach(_src ${Sources})
+        if(_src MATCHES "\\.c$")
+            list(APPEND ZSTD_CORE_SAFECPP_SOURCES "${_src}")
+        endif()
+    endforeach()
+    set_source_files_properties(
+        ${ZSTD_CORE_SAFECPP_SOURCES}
+        PROPERTIES
+            LANGUAGE CXX
+            COMPILE_OPTIONS "-std=c++23;-fno-exceptions;-fno-rtti;-fno-unwind-tables;-fno-asynchronous-unwind-tables;-Wno-deprecated"
+    )
+endif ()
+
 macro (add_definition target var)
     if (NOT ("${${var}}" STREQUAL ""))
         set_property(TARGET ${target} APPEND PROPERTY COMPILE_DEFINITIONS "${var}=__attribute__((visibility(\"${${var}}\")))")
@@ -150,6 +165,11 @@ if (ZSTD_BUILD_STATIC)
     add_definition(libzstd_static ZDICTLIB_VISIBLE)
     add_definition(libzstd_static ZSTDLIB_STATIC_API)
     add_definition(libzstd_static ZDICTLIB_STATIC_API)
+    if (ZSTD_SAFECPP)
+        target_include_directories(libzstd_static PRIVATE $<BUILD_INTERFACE:${ZSTD_SAFECPP_INCLUDE_DIR}>)
+        target_compile_definitions(libzstd_static PRIVATE ZSTD_USE_SAFECPP=1)
+        set_target_properties(libzstd_static PROPERTIES LINKER_LANGUAGE C)
+    endif ()
 endif ()
 if (ZSTD_BUILD_SHARED AND NOT ZSTD_BUILD_STATIC)
     if (NOT BUILD_SHARED_LIBS)

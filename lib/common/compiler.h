@@ -443,6 +443,9 @@ void __msan_print_shadow(const volatile void *x, size_t size);
  *
  * \param addr Start of memory region.
  * \param size Size of memory region. */
+#if defined(__cplusplus)
+extern "C" {
+#endif
 void __asan_poison_memory_region(void const volatile *addr, size_t size);
 
 /**
@@ -459,6 +462,9 @@ void __asan_poison_memory_region(void const volatile *addr, size_t size);
  * \param addr Start of memory region.
  * \param size Size of memory region. */
 void __asan_unpoison_memory_region(void const volatile *addr, size_t size);
+#if defined(__cplusplus)
+}
+#endif
 #endif
 
 #endif /* ZSTD_COMPILER_H */

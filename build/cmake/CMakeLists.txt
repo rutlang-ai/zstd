@@ -75,6 +75,28 @@ message(STATUS "CMAKE_INSTALL_LIBDIR: ${CMAKE_INSTALL_LIBDIR}")
 
 # Legacy support
 option(ZSTD_LEGACY_SUPPORT "LEGACY SUPPORT" ON)
+option(ZSTD_SAFECPP "Compile core codec as freestanding C++23 with rutlang-ai/safecpp" ON)
+set(ZSTD_SAFECPP_DIR "" CACHE PATH "Optional local path to rutlang-ai/safecpp checkout")
+
+if (ZSTD_SAFECPP)
+    set(CMAKE_CXX_STANDARD 23)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+    if (ZSTD_SAFECPP_DIR)
+        set(ZSTD_SAFECPP_INCLUDE_DIR "${ZSTD_SAFECPP_DIR}/include")
+    else ()
+        include(FetchContent)
+        FetchContent_Declare(
+            safecpp
+            GIT_REPOSITORY https://github.com/rutlang-ai/safecpp.git
+            GIT_TAG be3746c77ef8bbf857ed1e51268f0dd2df93d622
+            GIT_SHALLOW TRUE)
+        set(SAFECPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+        set(SAFECPP_BUILD_CLANG_PLUGIN OFF CACHE BOOL "" FORCE)
+        FetchContent_MakeAvailable(safecpp)
+        set(ZSTD_SAFECPP_INCLUDE_DIR "${safecpp_SOURCE_DIR}/include")
+    endif ()
+endif ()
 
 if (ZSTD_LEGACY_SUPPORT)
     message(STATUS "ZSTD_LEGACY_SUPPORT defined!")

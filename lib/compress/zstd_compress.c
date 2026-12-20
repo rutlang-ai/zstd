@@ -13,6 +13,7 @@
 ***************************************/
 #include "../common/allocations.h"  /* ZSTD_customMalloc, ZSTD_customCalloc, ZSTD_customFree */
 #include "../common/zstd_deps.h"  /* INT_MAX, ZSTD_memset, ZSTD_memcpy */
+#include "../common/safecpp_zstd.h"
 #include "../common/mem.h"
 #include "../common/error_private.h"
 #include "hist.h"           /* HIST_countFast_wksp */
@@ -68,9 +69,20 @@
  * than the return value of ZSTD_compressBound().
  */
 size_t ZSTD_compressBound(size_t srcSize) {
+#if defined(__cplusplus) && defined(ZSTD_USE_SAFECPP)
+    if (srcSize >= ZSTD_MAX_INPUT_SIZE) return ERROR(srcSize_wrong);
+    size_t const margin = (srcSize < (128u << 10)) ? (((128u << 10) - srcSize) >> 11) : 0u;
+    size_t r = 0;
+    if (!zstd_safe::checked_add_size(srcSize, srcSize >> 8, &r) ||
+        !zstd_safe::checked_add_size(r, margin, &r)) {
+        return ERROR(srcSize_wrong);
+    }
+    return r;
+#else
     size_t const r = ZSTD_COMPRESSBOUND(srcSize);
     if (r==0) return ERROR(srcSize_wrong);
     return r;
+#endif
 }
 
 
@@ -6451,6 +6463,14 @@ size_t ZSTD_compressStream2( ZSTD_CCtx* cctx,
 {
     DEBUGLOG(5, "ZSTD_compressStream2, endOp=%u ", (unsigned)endOp);
     /* check conditions */
+#if defined(__cplusplus) && defined(ZSTD_USE_SAFECPP)
+    RETURN_ERROR_IF(cctx == NULL || output == NULL || input == NULL,
+                    parameter_outOfBound, "NULL pointer");
+    RETURN_ERROR_IF(output->size > 0 && output->dst == NULL,
+                    dstSize_tooSmall, "NULL output buffer");
+    RETURN_ERROR_IF(input->size > 0 && input->src == NULL,
+                    srcSize_wrong, "NULL input buffer");
+#endif
     RETURN_ERROR_IF(output->pos > output->size, dstSize_tooSmall, "invalid output buffer");
     RETURN_ERROR_IF(input->pos  > input->size, srcSize_wrong, "invalid input buffer");
     RETURN_ERROR_IF((U32)endOp > (U32)ZSTD_e_end, parameter_outOfBound, "invalid endDirective");
