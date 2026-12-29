@@ -119,14 +119,14 @@ MEM_STATIC ZSTD_cpuid_t ZSTD_cpuid(void) {
           : "edx");
     }
 #elif defined(__x86_64__) || defined(_M_X64) || defined(__i386__)
-    U32 n;
+    U32 n = 0;
     __asm__("cpuid" : "=a"(n) : "a"(0) : "ebx", "ecx", "edx");
     if (n >= 1) {
-      U32 f1a;
+      U32 f1a = 0;
       __asm__("cpuid" : "=a"(f1a), "=c"(f1c), "=d"(f1d) : "a"(1) : "ebx");
     }
     if (n >= 7) {
-      U32 f7a;
+      U32 f7a = 0;
       __asm__("cpuid"
               : "=a"(f7a), "=b"(f7b), "=c"(f7c)
               : "a"(7), "c"(0)

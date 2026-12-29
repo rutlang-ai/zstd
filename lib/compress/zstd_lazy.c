@@ -992,7 +992,8 @@ ZSTD_row_getSSEMask(int nbChunks, const BYTE* const src, const BYTE tag, const U
     int i;
     assert(nbChunks == 1 || nbChunks == 2 || nbChunks == 4);
     for (i=0; i<nbChunks; i++) {
-        const __m128i chunk = _mm_loadu_si128((const __m128i*)(const void*)(src + 16*i));
+        __m128i chunk = _mm_setzero_si128();
+        ZSTD_memcpy(&chunk, src + 16*i, sizeof(chunk));
         const __m128i equalMask = _mm_cmpeq_epi8(chunk, comparisonMask);
         matches[i] = _mm_movemask_epi8(equalMask);
     }

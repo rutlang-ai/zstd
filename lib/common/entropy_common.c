@@ -42,8 +42,9 @@ FORCE_INLINE_TEMPLATE
 size_t FSE_readNCount_body(short* normalizedCounter, unsigned* maxSVPtr, unsigned* tableLogPtr,
                            const void* headerBuffer, size_t hbSize)
 {
-    const BYTE* const istart = (const BYTE*) headerBuffer;
-    const BYTE* const iend = istart + hbSize;
+    BYTE padded[8] = {0};
+    const BYTE* istart = (const BYTE*) headerBuffer;
+    const BYTE* iend = istart + hbSize;
     const BYTE* ip = istart;
     int nbBits;
     int remaining;
@@ -56,15 +57,11 @@ size_t FSE_readNCount_body(short* normalizedCounter, unsigned* maxSVPtr, unsigne
 
     if (hbSize < 8) {
         /* This function only works when hbSize >= 8 */
-        char buffer[8] = {0};
-        ZSTD_memcpy(buffer, headerBuffer, hbSize);
-        {   size_t const countSize = FSE_readNCount(normalizedCounter, maxSVPtr, tableLogPtr,
-                                                    buffer, sizeof(buffer));
-            if (FSE_isError(countSize)) return countSize;
-            if (countSize > hbSize) return ERROR(corruption_detected);
-            return countSize;
-    }   }
-    assert(hbSize >= 8);
+        ZSTD_memcpy(padded, headerBuffer, hbSize);
+        istart = padded;
+        ip = padded;
+        iend = padded + sizeof(padded);
+    }
 
     /* init */
     ZSTD_memset(normalizedCounter, 0, (*maxSVPtr+1) * sizeof(normalizedCounter[0]));   /* all symbols not present in NCount have a frequency of 0 */
@@ -183,7 +180,10 @@ size_t FSE_readNCount_body(short* normalizedCounter, unsigned* maxSVPtr, unsigne
     *maxSVPtr = charnum-1;
 
     ip += (bitCount+7)>>3;
-    return ip-istart;
+    {   size_t const countSize = (size_t)(ip - istart);
+        if (countSize > hbSize) return ERROR(corruption_detected);
+        return countSize;
+    }
 }
 
 /* Avoids the FORCE_INLINE of the _body() function. */

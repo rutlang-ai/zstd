@@ -820,7 +820,7 @@ XXH_PUBLIC_API XXH_PUREF XXH32_hash_t XXH32_hashFromCanonical(const XXH32_canoni
  * https://clang.llvm.org/docs/AttributeReference.html#noescape
  * As of writing this, only supported by clang.
  */
-#if XXH_HAS_ATTRIBUTE(noescape)
+#if XXH_HAS_ATTRIBUTE(noescape) && !defined(ZSTD_USE_SAFECPP)
 # define XXH_NOESCAPE __attribute__((noescape))
 #else
 # define XXH_NOESCAPE

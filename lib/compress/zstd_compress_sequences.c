@@ -109,7 +109,7 @@ size_t ZSTD_fseBitCost(
     unsigned const kAccuracyLog = 8;
     size_t cost = 0;
     unsigned s;
-    FSE_CState_t cstate;
+    FSE_CState_t cstate = {};
     FSE_initCState(&cstate, ctable);
     if (ZSTD_getFSEMaxSymbolValue(ctable) < max) {
         DEBUGLOG(5, "Repeat FSE_CTable has maxSymbolValue %u < %u",

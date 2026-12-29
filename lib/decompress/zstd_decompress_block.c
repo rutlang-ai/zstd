@@ -677,7 +677,7 @@ static size_t ZSTD_buildSeqTable(ZSTD_seqSymbol* DTableSpace, const ZSTD_seqSymb
         }
         return 0;
     case set_compressed :
-        {   unsigned tableLog;
+        {   unsigned tableLog = 0;
             S16 norm[MaxSeq+1];
             size_t const headerSize = FSE_readNCount(norm, &max, &tableLog, src, srcSize);
             RETURN_ERROR_IF(FSE_isError(headerSize), corruption_detected, "");
@@ -698,7 +698,7 @@ size_t ZSTD_decodeSeqHeaders(ZSTD_DCtx* dctx, int* nbSeqPtr,
     const BYTE* const istart = (const BYTE*)src;
     const BYTE* const iend = istart + srcSize;
     const BYTE* ip = istart;
-    int nbSeq;
+    int nbSeq = 0;
     DEBUGLOG(5, "ZSTD_decodeSeqHeaders");
 
     /* check */
@@ -2120,7 +2120,7 @@ ZSTD_decompressBlock_internal(ZSTD_DCtx* dctx,
          */
         int usePrefetchDecoder = 1;
 #endif
-        int nbSeq;
+        int nbSeq = 0;
         size_t const seqHSize = ZSTD_decodeSeqHeaders(dctx, &nbSeq, ip, srcSize);
         if (ZSTD_isError(seqHSize)) return seqHSize;
         ip += seqHSize;
