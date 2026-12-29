@@ -92,7 +92,7 @@ MEM_STATIC unsigned long long ZSTD_getDecompressedSize_legacy(const void* src, s
     if (version < 5) return 0;  /* no decompressed size in frame header, or not a legacy format */
 #if (ZSTD_LEGACY_SUPPORT <= 5)
     if (version==5) {
-        ZSTDv05_parameters fParams;
+        ZSTDv05_parameters fParams = {};
         size_t const frResult = ZSTDv05_getFrameParams(&fParams, src, srcSize);
         if (frResult != 0) return 0;
         return fParams.srcSize;
@@ -100,7 +100,7 @@ MEM_STATIC unsigned long long ZSTD_getDecompressedSize_legacy(const void* src, s
 #endif
 #if (ZSTD_LEGACY_SUPPORT <= 6)
     if (version==6) {
-        ZSTDv06_frameParams fParams;
+        ZSTDv06_frameParams fParams = {};
         size_t const frResult = ZSTDv06_getFrameParams(&fParams, src, srcSize);
         if (frResult != 0) return 0;
         return fParams.frameContentSize;
@@ -108,7 +108,7 @@ MEM_STATIC unsigned long long ZSTD_getDecompressedSize_legacy(const void* src, s
 #endif
 #if (ZSTD_LEGACY_SUPPORT <= 7)
     if (version==7) {
-        ZSTDv07_frameParams fParams;
+        ZSTDv07_frameParams fParams = {};
         size_t const frResult = ZSTDv07_getFrameParams(&fParams, src, srcSize);
         if (frResult != 0) return 0;
         return fParams.frameContentSize;
@@ -194,7 +194,7 @@ MEM_STATIC size_t ZSTD_decompressLegacy(
 
 MEM_STATIC ZSTD_frameSizeInfo ZSTD_findFrameSizeInfoLegacy(const void *src, size_t srcSize)
 {
-    ZSTD_frameSizeInfo frameSizeInfo;
+    ZSTD_frameSizeInfo frameSizeInfo = {};
     U32 const version = ZSTD_isLegacy(src, srcSize);
     switch(version)
     {

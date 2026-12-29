@@ -174,7 +174,7 @@ ZSTD_rescaleFreqs(optState_t* const optPtr,
             }   }
 
             {   unsigned ll;
-                FSE_CState_t llstate;
+                FSE_CState_t llstate = {};
                 FSE_initCState(&llstate, optPtr->symbolCosts->fse.litlengthCTable);
                 optPtr->litLengthSum = 0;
                 for (ll=0; ll<=MaxLL; ll++) {
@@ -186,7 +186,7 @@ ZSTD_rescaleFreqs(optState_t* const optPtr,
             }   }
 
             {   unsigned ml;
-                FSE_CState_t mlstate;
+                FSE_CState_t mlstate = {};
                 FSE_initCState(&mlstate, optPtr->symbolCosts->fse.matchlengthCTable);
                 optPtr->matchLengthSum = 0;
                 for (ml=0; ml<=MaxML; ml++) {
@@ -198,7 +198,7 @@ ZSTD_rescaleFreqs(optState_t* const optPtr,
             }   }
 
             {   unsigned of;
-                FSE_CState_t ofstate;
+                FSE_CState_t ofstate = {};
                 FSE_initCState(&ofstate, optPtr->symbolCosts->fse.offcodeCTable);
                 optPtr->offCodeSum = 0;
                 for (of=0; of<=MaxOff; of++) {
@@ -303,8 +303,13 @@ static U32 ZSTD_litLengthPrice(U32 const litLength, const optState_t* const optP
      * So instead just pretend it would cost 1 bit more than ZSTD_BLOCKSIZE_MAX - 1.
      * In such a case, the block would be all literals.
      */
-    if (litLength == ZSTD_BLOCKSIZE_MAX)
-        return BITCOST_MULTIPLIER + ZSTD_litLengthPrice(ZSTD_BLOCKSIZE_MAX - 1, optPtr, optLevel);
+    if (litLength == ZSTD_BLOCKSIZE_MAX) {
+        U32 const llCode = ZSTD_LLcode(ZSTD_BLOCKSIZE_MAX - 1);
+        return BITCOST_MULTIPLIER
+             + (LL_bits[llCode] * BITCOST_MULTIPLIER)
+             + optPtr->litLengthSumBasePrice
+             - WEIGHT(optPtr->litLengthFreq[llCode], optLevel);
+    }
 
     /* dynamic statistics */
     {   U32 const llCode = ZSTD_LLcode(litLength);
@@ -1099,7 +1104,7 @@ ZSTD_compressBlock_opt_generic(ZSTD_MatchState_t* ms,
 
     ZSTD_optimal_t* const opt = optStatePtr->priceTable;
     ZSTD_match_t* const matches = optStatePtr->matchTable;
-    ZSTD_optimal_t lastStretch;
+    ZSTD_optimal_t lastStretch = {};
     ZSTD_optLdm_t optLdm;
 
     ZSTD_memset(&lastStretch, 0, sizeof(ZSTD_optimal_t));

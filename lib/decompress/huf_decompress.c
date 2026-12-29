@@ -142,7 +142,7 @@ typedef struct { BYTE maxTableLog; BYTE tableType; BYTE tableLog; BYTE reserved;
 
 static DTableDesc HUF_getDTableDesc(const HUF_DTable* table)
 {
-    DTableDesc dtd;
+    DTableDesc dtd = {};
     ZSTD_memcpy(&dtd, table, sizeof(dtd));
     return dtd;
 }
@@ -979,7 +979,7 @@ static U32 HUF_buildDEltX2U32(U32 symbol, U32 nbBits, U32 baseSeq, int level)
  */
 static HUF_DEltX2 HUF_buildDEltX2(U32 symbol, U32 nbBits, U32 baseSeq, int level)
 {
-    HUF_DEltX2 DElt;
+    HUF_DEltX2 DElt = {};
     U32 const val = HUF_buildDEltX2U32(symbol, nbBits, baseSeq, level);
     DEBUG_STATIC_ASSERT(sizeof(DElt) == sizeof(val));
     ZSTD_memcpy(&DElt, &val, sizeof(val));
@@ -1180,7 +1180,7 @@ size_t HUF_readDTableX2_wksp(HUF_DTable* DTable,
                        const void* src, size_t srcSize,
                              void* workSpace, size_t wkspSize, int flags)
 {
-    U32 tableLog, maxW, nbSymbols;
+    U32 tableLog = 0, maxW = 0, nbSymbols = 0;
     DTableDesc dtd = HUF_getDTableDesc(DTable);
     U32 maxTableLog = dtd.maxTableLog;
     size_t iSize;

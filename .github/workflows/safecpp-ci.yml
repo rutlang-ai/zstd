@@ -1,0 +1,111 @@
+name: SafeCpp CI
+
+on:
+  pull_request:
+    branches: [safecpp]
+  push:
+    branches: [safecpp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safecpp-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  safecpp:
+    name: Build, test & safecpp check (Clang 23)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Checkout safecpp
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: rutlang-ai/safecpp
+          ref: a5261b430a15f6ca2bd5f40cba48eeeac6e2e8b2
+          path: .safecpp
+          persist-credentials: false
+
+      - name: Install Clang 23 and LLVM 23
+        run: |
+          key="$RUNNER_TEMP/llvm.asc"
+          curl -fsSL --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key -o "$key"
+          fingerprint=$(gpg --show-keys --with-colons "$key" | awk -F: '$1 == "fpr" {print $10; exit}')
+          test "$fingerprint" = 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+          sudo install -m 0644 "$key" /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            clang-23 llvm-23-dev libclang-23-dev libclang-cpp23-dev ninja-build
+
+      - name: Build safecpp Clang plugin
+        run: |
+          cmake -S .safecpp -B .safecpp/build-plugin -G Ninja \
+            -DCMAKE_C_COMPILER=clang-23 -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DLLVM_DIR=/usr/lib/llvm-23/lib/cmake/llvm \
+            -DClang_DIR=/usr/lib/llvm-23/lib/cmake/clang \
+            -DSAFECPP_BUILD_CLANG_PLUGIN=ON -DSAFECPP_BUILD_TESTS=OFF
+          cmake --build .safecpp/build-plugin --target safecpp_clang_plugin -j "$(nproc)"
+
+      - name: Build, smoke test & verify zero C++ runtime deps
+        run: |
+          cmake -S build/cmake -B build-safecpp -G Ninja \
+            -DCMAKE_C_COMPILER=clang-23 -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DZSTD_SAFECPP_DIR="$PWD/.safecpp" \
+            -DZSTD_BUILD_SHARED=OFF -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_TESTS=OFF
+          cmake --build build-safecpp -j "$(nproc)"
+          if nm -u build-safecpp/lib/libzstd.a | grep -E '__cxa|__gxx|_ZSt|_Znw'; then
+            echo "Unexpected C++ runtime symbols in libzstd.a" >&2
+            exit 1
+          fi
+          cat << 'EOF' > build-safecpp/smoke.c
+          #include <stdio.h>
+          #include <string.h>
+          #include "zstd.h"
+          int main(void) {
+              const char *msg = "hello safecpp zstd roundtrip verification test payload!";
+              size_t len = strlen(msg);
+              char cbuf[256], dbuf[256];
+              size_t csize = ZSTD_compress(cbuf, sizeof(cbuf), msg, len, 3);
+              if (ZSTD_isError(csize)) return 1;
+              size_t dsize = ZSTD_decompress(dbuf, sizeof(dbuf), cbuf, csize);
+              if (ZSTD_isError(dsize) || dsize != len || memcmp(msg, dbuf, len) != 0) return 2;
+              printf("zstd smoke roundtrip OK (%zu -> %zu -> %zu)\n", len, csize, dsize);
+              return 0;
+          }
+          EOF
+          clang-23 -Ilib build-safecpp/smoke.c build-safecpp/lib/libzstd.a -lpthread -o build-safecpp/smoke
+          ./build-safecpp/smoke
+
+      - name: Run safecpp check
+        run: |
+          python3 - <<'EOF'
+          import json, os, subprocess, sys
+          with open("build-safecpp/compile_commands.json") as f:
+              cc = json.load(f)
+          files = [
+              e["file"] for e in cc
+              if "clang++" in (e.get("command", "") or " ".join(e.get("arguments", [])))
+              and "/legacy/" not in e["file"]
+              and "/dictBuilder/" not in e["file"]
+              and not e["file"].endswith("/zstd_compress.c")
+          ]
+          cmd = [
+              ".safecpp/scripts/safecpp", "check",
+              "-p", "build-safecpp",
+              "--clang", "clang++-23",
+              "--plugin", ".safecpp/build-plugin/safecpp_plugin.so",
+              "--checks", "cfg,borrow,allocator,init,reset,lifetime,shard,sensitive,cstring,crypto,stack",
+              "-j", str(os.cpu_count() or 2),
+          ] + files
+          sys.exit(subprocess.call(cmd))
+          EOF

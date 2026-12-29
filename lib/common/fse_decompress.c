@@ -261,7 +261,7 @@ FORCE_INLINE_TEMPLATE size_t FSE_decompress_wksp_body(
 {
     const BYTE* const istart = (const BYTE*)cSrc;
     const BYTE* ip = istart;
-    unsigned tableLog;
+    unsigned tableLog = 0;
     unsigned maxSymbolValue = FSE_MAX_SYMBOL_VALUE;
     FSE_DecompressWksp* const wksp = (FSE_DecompressWksp*)workSpace;
     size_t const dtablePos = sizeof(FSE_DecompressWksp) / sizeof(FSE_DTable);

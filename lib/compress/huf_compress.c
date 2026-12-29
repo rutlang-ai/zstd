@@ -222,7 +222,7 @@ static void HUF_setValue(HUF_CElt* elt, size_t value)
 
 HUF_CTableHeader HUF_readCTableHeader(HUF_CElt const* ctable)
 {
-    HUF_CTableHeader header;
+    HUF_CTableHeader header = {};
     ZSTD_memcpy(&header, ctable, sizeof(header));
     return header;
 }
@@ -588,22 +588,26 @@ static int HUF_quickSortPartition(nodeElt arr[], int const low, int const high) 
 /* Classic quicksort by descending with partially iterative calls
  * to reduce worst case callstack size.
  */
-static void HUF_simpleQuickSort(nodeElt arr[], int low, int high) {
+static void HUF_simpleQuickSortBounded(nodeElt arr[], int low, int high, int depth) {
     int const kInsertionSortThreshold = 8;
-    if (high - low < kInsertionSortThreshold) {
+    if (high - low < kInsertionSortThreshold || depth >= 64) {
         HUF_insertionSort(arr, low, high);
         return;
     }
     while (low < high) {
         int const idx = HUF_quickSortPartition(arr, low, high);
         if (idx - low < high - idx) {
-            HUF_simpleQuickSort(arr, low, idx - 1);
+            HUF_simpleQuickSortBounded(arr, low, idx - 1, depth + 1);
             low = idx + 1;
         } else {
-            HUF_simpleQuickSort(arr, idx + 1, high);
+            HUF_simpleQuickSortBounded(arr, idx + 1, high, depth + 1);
             high = idx - 1;
         }
     }
+}
+
+static void HUF_simpleQuickSort(nodeElt arr[], int low, int high) {
+    HUF_simpleQuickSortBounded(arr, low, high, 0);
 }
 
 /**
@@ -961,7 +965,7 @@ FORCE_INLINE_TEMPLATE void HUF_flushBits(HUF_CStream_t* bitC, int kFast)
  */
 static HUF_CElt HUF_endMark(void)
 {
-    HUF_CElt endMark;
+    HUF_CElt endMark = 0;
     HUF_setNbBits(&endMark, 1);
     HUF_setValue(&endMark, 1);
     return endMark;
